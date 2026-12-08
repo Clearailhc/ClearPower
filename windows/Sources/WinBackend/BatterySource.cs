@@ -113,8 +113,10 @@ namespace ClearPower.Win
             var now = Clock.MonotonicNow();
             if (now - _slowAt < _slowEvery) return _slow;
             var d = new Dictionary<string, object?>();
-            var info = QueryInformation(0 /* BatteryInformation */, 40);
-            if (info != null && info.Length >= 40)
+            // BATTERY_INFORMATION: 7 ULONGs + Technology + Reserved[3] + Chemistry[4] = 36 bytes,
+            // CycleCount at offset 32. Drivers return exactly 36.
+            var info = QueryInformation(0 /* BatteryInformation */, 36);
+            if (info != null && info.Length >= 36)
             {
                 var caps = BitConverter.ToUInt32(info, 0);
                 _relative = (caps & BATTERY_CAPACITY_RELATIVE) != 0;
@@ -122,7 +124,7 @@ namespace ClearPower.Win
                 var full = BitConverter.ToUInt32(info, 16);
                 d["bat_design_wh"] = (!_relative && design != BATTERY_UNKNOWN_CAPACITY) ? design / 1000.0 : 0.0;
                 d["bat_full_wh"] = (!_relative && full != BATTERY_UNKNOWN_CAPACITY) ? full / 1000.0 : 0.0;
-                d["cycle_count"] = (int)BitConverter.ToUInt32(info, 36);
+                d["cycle_count"] = (int)BitConverter.ToUInt32(info, 32);
                 d["bat_chemistry"] = Encoding.ASCII.GetString(info, 8, 4).TrimEnd('\0');
             }
             d["bat_model"] = QueryString(4 /* BatteryDeviceName */);
