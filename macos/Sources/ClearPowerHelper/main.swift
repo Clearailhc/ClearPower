@@ -221,12 +221,14 @@ listener.delegate = delegate
 listener.resume()
 installPowerNotifications()
 
-let sigSrc = [SIGTERM, SIGINT].map { sig -> DispatchSourceTimer? in
+// A top-level global, so the sources live as long as the process. Returning nil let them be
+// released and cancelled; with the signals ignored, SIGTERM from `launchctl bootout` then did
+// nothing, so shutdown() never restored charging before launchd's SIGKILL.
+let sigSrc = [SIGTERM, SIGINT].map { sig -> DispatchSourceSignal in
     signal(sig, SIG_IGN)
     let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
     src.setEventHandler { helperCore.shutdown(); exit(0) }
     src.resume()
-    return nil
+    return src
 }
-_ = sigSrc
 RunLoop.main.run()
