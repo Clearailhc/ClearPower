@@ -28,4 +28,8 @@ def load():
             cfg.update(json.load(f))
     except (OSError, ValueError):
         pass
+    # Not every laptop calls its battery BAT0 (Framework: BAT1). Fall back to whatever
+    # system battery exists when the configured one does not.
+    from .sources.battery import find_battery
+    cfg["battery"] = find_battery(cfg["battery"])
     return cfg
