@@ -61,7 +61,13 @@ def main(argv=None):
         hot = (time.monotonic() - service.last_client_activity) < cfg["hot_seconds"]
         try:
             snap = sampler.sample(hot)
+            mode_before = charge.mode
             charge.tick(snap)
+            if charge.mode != mode_before:
+                # A top-up or discharge just finished on its own. Clients read the mode from
+                # the cached ChargeMode property, so tell them, as the D-Bus methods do.
+                sampler.battery.invalidate()
+                service.emit_charge_changed()
             history.add(snap)
             now = time.monotonic()
             runtime.add(now, snap.get("bat_energy_wh", 0.0), snap.get("bat_status", ""))
@@ -93,7 +99,9 @@ def main(argv=None):
         gi.require_version("GLibUnix", "2.0")
         from gi.repository import GLibUnix
         add_signal = GLibUnix.signal_add
-    except (ValueError, ImportError):
+    except (ValueError, ImportError, AttributeError):
+        # GLib < 2.80 has no GLibUnix namespace; PyGObject < 3.56 imports it without
+        # signal_add (Debian 13, Ubuntu 24.04-25.10, Fedora 43). Both keep the old name.
         add_signal = GLib.unix_signal_add
     add_signal(GLib.PRIORITY_HIGH, signal.SIGTERM, stop)
     add_signal(GLib.PRIORITY_HIGH, signal.SIGINT, stop)
